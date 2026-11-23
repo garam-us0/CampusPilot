@@ -113,12 +113,19 @@ function lfRenderStudent(){
     var thumbStyle = it.image ? ' style="background-image:url(\''+it.image+'\')"' : '';
     var thumbContent = it.image ? '' : catIcon();
     var tagLabel = it.status === 'pending' ? 'PENDING' : 'COMPLETED';
+    /* A few older reports have a bare "." (or just whitespace) as their
+       location -- a leftover from the registration form requiring a
+       non-empty value. Showing that literal "." reads as a rendering
+       bug, so treat it the same as "no location given" and just skip
+       the line instead of printing it. */
+    var loc = (it.location || '').trim();
+    var locLine = (loc && loc !== '.') ? (loc + '<br>') : '';
     return '<button class="lf-card" onclick="lfOpenDetail('+it.id+')">'
       + '<div class="lf-card-thumb"'+thumbStyle+'>'+thumbContent+'</div>'
       + '<div class="lf-card-body">'
       + '<div class="lf-card-cat">'+it.category+'</div>'
       + '<div class="lf-card-title">'+it.name+'</div>'
-      + '<div class="lf-card-meta">'+it.location+'<br>'+fmtDate(it.date)+'</div>'
+      + '<div class="lf-card-meta">'+locLine+fmtDate(it.date)+'</div>'
       + '<span class="lf-card-tag '+it.status+'">'+tagLabel+'</span>'
       + '</div></button>';
   }).join('');
@@ -318,7 +325,8 @@ function lfOpenDetail(id){
   lfActiveItem = it;
   document.getElementById('detailCat').textContent = it.category;
   document.getElementById('detailName').textContent = it.name;
-  document.getElementById('detailLocation').textContent = it.location;
+  var detailLoc = (it.location || '').trim();
+  document.getElementById('detailLocation').textContent = (detailLoc && detailLoc !== '.') ? detailLoc : '\u2014';
   document.getElementById('detailDate').textContent = fmtDate(it.date);
   document.getElementById('detailDesc').textContent = it.desc || 'No additional details provided.';
   var img = document.getElementById('detailImg');

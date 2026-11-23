@@ -34,10 +34,19 @@
    without an explicit display the grid stretched every card in a row to
    a too-short height and overflow:hidden clipped the rest (the category
    tag/date at the bottom). display:block/flex makes it lay out — and
-   report its height — like any other grid item. */
-.lf-card{display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);box-shadow:var(--shadow-card);overflow:hidden;text-align:left;transition:border-color .15s ease;}
+   report its height — like any other grid item.
+   overflow:hidden on the card itself caused a second, separate bug: a
+   grid item with non-visible overflow loses its "automatic minimum
+   size" (the spec treats it as 0 instead of its real content height),
+   so the grid's auto-sized rows collapsed to whatever space the page
+   happened to have left instead of growing to fit the card — which is
+   exactly what was clipping the bottom of every card again. The card no
+   longer clips its own content; only the thumbnail's own top corners
+   are rounded to match, since it's the one child that visually touches
+   the card's rounded edge. */
+.lf-card{display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);box-shadow:var(--shadow-card);text-align:left;transition:border-color .15s ease;}
 .lf-card:hover{border-color:#D9DBE0;}
-.lf-card-thumb{height:160px;background:var(--bg);display:flex;align-items:center;justify-content:center;color:var(--muted-2);background-size:cover;background-position:center;}
+.lf-card-thumb{height:160px;border-radius:var(--r-md) var(--r-md) 0 0;background:var(--bg);display:flex;align-items:center;justify-content:center;color:var(--muted-2);background-size:cover;background-position:center;}
 .lf-card-body{padding:12px 14px 14px;}
 .lf-card-cat{font-size:10.5px;font-weight:800;color:var(--muted-2);text-transform:uppercase;letter-spacing:.03em;font-family:'Barlow',sans-serif;}
 .lf-card-title{font-weight:700;font-size:14px;margin-top:4px;line-height:1.3;}
