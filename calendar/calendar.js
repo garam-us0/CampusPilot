@@ -196,11 +196,17 @@ function openCalModal(key){
   var det = EVENTS_DETAIL[key];
   calCurrentModalKey = key;
   calResetPersonalDeleteArm();
+  calResetOfficialDeleteArm();
   openModal(key);
   var b = document.getElementById('modal-badge');
   if(b) b.className = 'badge ' + (det.badgeClass || 'red');
   var personalActions = document.getElementById('modal-personal-actions');
   if(personalActions) personalActions.classList.toggle('hidden', !det.isPersonal);
+  /* Admin editing/deleting an Official/RSVP/Free-Food event -- the
+     mirror of modal-personal-actions above, but for CAMPUS_EVENTS
+     records (det.eventId) instead of a student's own personalEvents. */
+  var officialAdminActions = document.getElementById('modal-official-admin-actions');
+  if(officialAdminActions) officialAdminActions.classList.toggle('hidden', !(calIsAdmin() && !det.isPersonal && det.eventId));
   var rsvpSection = document.getElementById('modal-rsvp-section');
   var rsvpLinkEl = document.getElementById('modal-rsvp-link');
   var rsvpDoneWrap = document.getElementById('modal-rsvp-done-wrap');
@@ -272,6 +278,52 @@ function calDeletePersonalFromModal(){
   closeModal();
   renderCalendar();
   showToast('Deleted "' + (removed ? removed.title : 'event') + '" from your Personal Schedule');
+}
+
+/* Edit/Delete for an Official/RSVP/Free-Food event, admin-only, from
+   inside its detail modal -- same two-click arm-then-confirm delete
+   pattern as the personal version above, kept as a separate armed
+   state/timer since the two action blocks can never be visible at the
+   same time (a modal is either a personal entry or an official one)
+   but resetting one must never interfere with the other. */
+var calOfficialDeleteArmed = false;
+var calOfficialDeleteArmTimer = null;
+function calResetOfficialDeleteArm(){
+  calOfficialDeleteArmed = false;
+  clearTimeout(calOfficialDeleteArmTimer);
+  var btn = document.getElementById('modal-official-delete-btn');
+  var label = document.getElementById('modal-official-delete-label');
+  if(btn) btn.classList.remove('armed');
+  if(label) label.textContent = 'Delete';
+}
+function calEditOfficialFromModal(){
+  var det = EVENTS_DETAIL[calCurrentModalKey];
+  if(!det || det.isPersonal || !det.eventId) return;
+  closeModal();
+  openAddModal(null, det.eventId);
+}
+function calDeleteOfficialFromModal(){
+  var det = EVENTS_DETAIL[calCurrentModalKey];
+  if(!det || det.isPersonal || !det.eventId) return;
+  if(!calOfficialDeleteArmed){
+    calOfficialDeleteArmed = true;
+    var btn = document.getElementById('modal-official-delete-btn');
+    var label = document.getElementById('modal-official-delete-label');
+    if(btn) btn.classList.add('armed');
+    if(label) label.textContent = 'Click again to confirm';
+    clearTimeout(calOfficialDeleteArmTimer);
+    calOfficialDeleteArmTimer = setTimeout(calResetOfficialDeleteArm, 4000);
+    return;
+  }
+  calResetOfficialDeleteArm();
+  var idx = -1;
+  for(var i = 0; i < CAMPUS_EVENTS.length; i++){ if(CAMPUS_EVENTS[i].id === det.eventId){ idx = i; break; } }
+  if(idx === -1) return;
+  var removed = CAMPUS_EVENTS.splice(idx, 1)[0];
+  calPersistEvents();
+  closeModal();
+  renderCalendar();
+  showToast('Deleted "' + (removed ? removed.title : 'event') + '" from the Calendar');
 }
 
 function makeChip(e){
@@ -508,16 +560,23 @@ function calResetAddForm(){
 }
 /* editIdx: pass a personalEvents array index to open this same modal in
    "edit" mode for that entry (used by calEditPersonalFromModal). Leave
-   out / pass nothing for the normal add flow. */
+   out / pass nothing for the normal add flow.
+   editOfficialId: same idea but for an admin editing an existing
+   Official/RSVP/Free-Food event from CAMPUS_EVENTS, keyed by its id
+   (used by calEditOfficialFromModal) -- mutually exclusive with
+   editIdx, since a session is either a student or an admin. */
 var calEditingPersonalIdx = null;
-function openAddModal(editIdx){
+var calEditingOfficialId = null;
+function openAddModal(editIdx, editOfficialId){
   var admin = calIsAdmin();
   calEditingPersonalIdx = (typeof editIdx === 'number') ? editIdx : null;
-  var editing = calEditingPersonalIdx !== null;
+  calEditingOfficialId = (admin && editOfficialId) ? editOfficialId : null;
+  var editingOfficial = calEditingOfficialId !== null;
+  var editing = calEditingPersonalIdx !== null || editingOfficial;
   calResetAddForm();
   document.getElementById('add-official-fields-top').classList.toggle('hidden', !admin);
   document.getElementById('add-official-fields-bottom').classList.toggle('hidden', !admin);
-  document.getElementById('add-modal-title').textContent = editing ? 'Edit Personal Schedule' : (admin ? 'Register Official Event' : 'Add Personal Schedule');
+  document.getElementById('add-modal-title').textContent = editingOfficial ? 'Edit Official Event' : (editing ? 'Edit Personal Schedule' : (admin ? 'Register Official Event' : 'Add Personal Schedule'));
   document.getElementById('add-modal-sub').textContent = admin
     ? "This publishes to the shared Calendar data used across the app. (Demo note: this prototype stores data in this browser only, so it won't appear on other devices or browsers.)"
     : "This event is visible only to you and won't appear as an Official Campus event.";
@@ -525,7 +584,36 @@ function openAddModal(editIdx){
   var titleInput = document.getElementById('as-title');
   if(titleInput) titleInput.placeholder = admin ? 'e.g. 2026 Fall Career Fair' : 'e.g. Study group — CS 3500';
 
-  if(editing){
+  if(editingOfficial){
+    var oev = null;
+    for(var oi = 0; oi < CAMPUS_EVENTS.length; oi++){ if(CAMPUS_EVENTS[oi].id === calEditingOfficialId){ oev = CAMPUS_EVENTS[oi]; break; } }
+    if(oev){
+      if(titleInput) titleInput.value = oev.title;
+      document.getElementById('as-year').value = oev.year;
+      document.getElementById('as-month').value = oev.month;
+      calRefreshDaySelect(false);
+      document.getElementById('as-day').value = oev.date;
+      var catSel2 = document.getElementById('as-cat'); if(catSel2) catSel2.value = oev.cat;
+      var locEl = document.getElementById('as-location'); if(locEl) locEl.value = oev.location || '';
+      var orgEl = document.getElementById('as-org'); if(orgEl) orgEl.value = oev.org || '';
+      var contactEl = document.getElementById('as-contact'); if(contactEl) contactEl.value = oev.contact || '';
+      var perksEl = document.getElementById('as-perks'); if(perksEl) perksEl.value = oev.perks || '';
+      var rsvpEl = document.getElementById('as-rsvp-link'); if(rsvpEl) rsvpEl.value = oev.rsvpLink || '';
+      var locAbbrField = document.getElementById('as-locAbbr-field');
+      if(locAbbrField) locAbbrField.classList.toggle('hidden', !oev.rsvpLink);
+      var locAbbrEl = document.getElementById('as-locAbbr'); if(locAbbrEl) locAbbrEl.value = oev.locAbbr || '';
+      if(oev.poster){
+        calPendingPoster = oev.poster;
+        var posterPreview = document.getElementById('as-poster-preview'); if(posterPreview) posterPreview.src = oev.poster;
+        var posterPreviewWrap = document.getElementById('as-poster-preview-wrap'); if(posterPreviewWrap) posterPreviewWrap.classList.remove('hidden');
+        var posterName = document.getElementById('as-poster-filename'); if(posterName) posterName.textContent = 'Current photo';
+      }
+    }
+    /* Time is re-entered rather than parsed back from its saved display
+       string ("6–7:30pm") -- simpler and safer than reverse-parsing that
+       string into exact hour/minute/am-pm picks, and it's required below
+       just like a new entry, so nothing saves until it's set again. */
+  } else if(editing){
     var ev = personalEvents[calEditingPersonalIdx];
     if(ev){
       if(titleInput) titleInput.value = ev.title;
@@ -550,7 +638,7 @@ function openAddModal(editIdx){
   }
   document.getElementById('add-modal').classList.remove('hidden');
 }
-function closeAddModal(){ document.getElementById('add-modal').classList.add('hidden'); calEditingPersonalIdx = null; }
+function closeAddModal(){ document.getElementById('add-modal').classList.add('hidden'); calEditingPersonalIdx = null; calEditingOfficialId = null; }
 document.getElementById('as-year').addEventListener('change', function(){ calRefreshDaySelect(true); });
 document.getElementById('as-month').addEventListener('change', function(){ calRefreshDaySelect(true); });
 calFillYearMonthSelects();
@@ -741,7 +829,6 @@ function addSchedule(){
     if(errEl) errEl.textContent = '';
     var rsvpLink = document.getElementById('as-rsvp-link').value.trim();
     var rec = {
-      id: calUid(),
       cat: cat,
       title: title,
       year: year, month: month, date: date,
@@ -754,6 +841,27 @@ function addSchedule(){
       poster: calPendingPoster
     };
     if(rsvpLink) rec.locAbbr = document.getElementById('as-locAbbr').value.trim();
+    if(calEditingOfficialId){
+      /* Editing an existing event: keep its id (so chips/RSVPs/the
+         modal still point at the same record) and overwrite the rest
+         of its fields in place, instead of pushing a second copy. */
+      var existingOfficial = null;
+      for(var ei = 0; ei < CAMPUS_EVENTS.length; ei++){ if(CAMPUS_EVENTS[ei].id === calEditingOfficialId){ existingOfficial = CAMPUS_EVENTS[ei]; break; } }
+      if(existingOfficial){
+        rec.id = existingOfficial.id;
+        CAMPUS_EVENTS[CAMPUS_EVENTS.indexOf(existingOfficial)] = rec;
+      } else {
+        rec.id = calUid();
+        CAMPUS_EVENTS.push(rec);
+      }
+      calPersistEvents();
+      closeAddModal();
+      calResetAddForm();
+      renderCalendar();
+      showToast('Updated "' + title + '"');
+      return;
+    }
+    rec.id = calUid();
     CAMPUS_EVENTS.push(rec);
     calPersistEvents();
     closeAddModal();
