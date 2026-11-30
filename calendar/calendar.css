@@ -1,5 +1,10 @@
 /* Campuspilot — CALENDAR page only. Loaded after shared/styles.css. */
-#modal-personal-delete-btn.armed{background:var(--red-dark);box-shadow:0 0 0 3px rgba(190,0,0,.25);}
+/* Edit/Delete are now plain small text links (see calendar/index.html),
+   not filled buttons, so the armed "click again to confirm" state (the
+   label already changes to say this) just underlines the text instead
+   of the old background+shadow treatment, which was written for a
+   solid button and would look like a stray red box on bare text. */
+#modal-personal-delete-btn.armed,#modal-official-delete-btn.armed{text-decoration:underline;}
 
 .cal-topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:10px;}
 .cal-selects{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}

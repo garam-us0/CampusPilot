@@ -105,17 +105,20 @@
       <div style="flex:1;"></div>
       <div id="modal-rsvp-section">
         <a class="modal-rsvp-btn" id="modal-rsvp-link" href="#" target="_blank" rel="noopener"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6"/></svg>Open RSVP Form</a>
-        <div class="modal-note" style="margin-top:4px;">Demo link — this prototype's RSVP form isn't a real, submittable form.</div>
         <label class="modal-rsvp-confirm" id="modal-rsvp-done-wrap"><input type="checkbox" id="modal-rsvp-done"> I've submitted the form — add to My RSVPs</label>
         <div class="modal-note" id="modal-rsvp-note">Checking the box above is what adds this to your My RSVPs — opening the form alone doesn't.</div>
       </div>
-      <div id="modal-personal-actions" class="hidden" style="display:flex;gap:8px;">
-        <button type="button" class="btn btn-ghost" style="flex:1;" onclick="calEditPersonalFromModal()">Edit</button>
-        <button type="button" class="btn btn-red" style="flex:1;" id="modal-personal-delete-btn" onclick="calDeletePersonalFromModal()"><span id="modal-personal-delete-label">Delete</span></button>
+      <!-- Edit/Delete: small text-only links (like the login page's "Sign
+           Up" toggle), not full-size buttons -- these are a secondary,
+           occasional action under a card whose main content is the event
+           details above, not a primary action worth two big buttons. -->
+      <div id="modal-personal-actions" class="hidden" style="display:flex;gap:18px;justify-content:center;margin-top:18px;">
+        <button type="button" style="color:var(--muted);font-weight:700;font-size:13px;" onclick="calEditPersonalFromModal()">Edit</button>
+        <button type="button" style="color:var(--red);font-weight:700;font-size:13px;" id="modal-personal-delete-btn" onclick="calDeletePersonalFromModal()"><span id="modal-personal-delete-label">Delete</span></button>
       </div>
-      <div id="modal-official-admin-actions" class="hidden" style="display:flex;gap:8px;">
-        <button type="button" class="btn btn-ghost" style="flex:1;" onclick="calEditOfficialFromModal()">Edit</button>
-        <button type="button" class="btn btn-red" style="flex:1;" id="modal-official-delete-btn" onclick="calDeleteOfficialFromModal()"><span id="modal-official-delete-label">Delete</span></button>
+      <div id="modal-official-admin-actions" class="hidden" style="display:flex;gap:18px;justify-content:center;margin-top:18px;">
+        <button type="button" style="color:var(--muted);font-weight:700;font-size:13px;" onclick="calEditOfficialFromModal()">Edit</button>
+        <button type="button" style="color:var(--red);font-weight:700;font-size:13px;" id="modal-official-delete-btn" onclick="calDeleteOfficialFromModal()"><span id="modal-official-delete-label">Delete</span></button>
       </div>
     </div>
   </div>

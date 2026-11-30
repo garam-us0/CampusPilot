@@ -211,17 +211,17 @@ function openCalModal(key){
   var rsvpLinkEl = document.getElementById('modal-rsvp-link');
   var rsvpDoneWrap = document.getElementById('modal-rsvp-done-wrap');
   var rsvpDoneBox = document.getElementById('modal-rsvp-done');
-  var rsvpNote = document.getElementById('modal-rsvp-note');
   if(rsvpSection){
     if(det.rsvpLink){
+      /* Same RSVP section for admin and student now -- no more
+         "here's what a student would see" stand-in text for admin;
+         checking the box behaves identically for both (for admin it
+         simply has no visible effect anywhere else, since
+         calSetRsvpd/calIsRsvpd are no-ops without a student unid). */
       rsvpSection.style.display = '';
       if(rsvpLinkEl) rsvpLinkEl.href = det.rsvpLink;
-      var admin = calIsAdmin();
-      if(rsvpDoneWrap) rsvpDoneWrap.classList.toggle('hidden', admin);
-      if(rsvpNote) rsvpNote.textContent = admin
-        ? 'Students see a confirmation checkbox here once they open the form.'
-        : "Checking the box above is what adds this to your My RSVPs — opening the form alone doesn't.";
-      if(!admin && rsvpDoneBox){
+      if(rsvpDoneWrap) rsvpDoneWrap.classList.remove('hidden');
+      if(rsvpDoneBox){
         rsvpDoneBox.checked = calIsRsvpd(det.eventId);
         rsvpDoneBox.onchange = function(){
           calSetRsvpd(det.eventId, this.checked);
