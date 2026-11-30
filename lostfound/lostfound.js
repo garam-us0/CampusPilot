@@ -341,7 +341,7 @@ function lfOpenDetail(id){
   if(it.status === 'completed'){
     claimBox.innerHTML = 'This item has already been picked up — <b>'+it.claimedBy+'</b>.';
   } else {
-    claimBox.innerHTML = 'Think this is yours? Visit the <b>UAC Lost &amp; Found Desk</b> (Student Union, Room 112) with your student ID to claim it.';
+    claimBox.innerHTML = 'Think this is yours? Stop by the <b>Slick Office</b> (2nd floor) and ask for <b>Molly</b> with your student ID to claim it.';
   }
   document.getElementById('detail-modal').classList.remove('hidden');
 }
