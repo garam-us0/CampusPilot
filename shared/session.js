@@ -59,6 +59,13 @@ function clearSession(){
 function cpResizeImageFile(file, maxDim, quality){
   maxDim = maxDim || 1400;
   quality = quality || 0.82;
+  /* Absolute ceiling on the RESULT, independent of maxDim/quality --
+     a second line of defense in case a browser's JPEG re-encode of an
+     unusual source image still comes out bigger than expected. Never
+     resolves with something this big; a caller treats null as "could
+     not produce a safely-sized image", not as permission to fall back
+     to the original file. */
+  var HARD_CAP_CHARS = 2 * 1024 * 1024; // ~2MB of data: URL text
   return new Promise(function(resolve){
     var reader = new FileReader();
     reader.onload = function(e){
@@ -74,10 +81,30 @@ function cpResizeImageFile(file, maxDim, quality){
           canvas.width = outW; canvas.height = outH;
           var ctx = canvas.getContext('2d');
           ctx.drawImage(img, 0, 0, outW, outH);
-          resolve(canvas.toDataURL('image/jpeg', quality));
-        }catch(err){ resolve(dataUrl); }
+          var out = canvas.toDataURL('image/jpeg', quality);
+          /* Still too big even after resizing (e.g. an extreme source
+             image) -- try again smaller/lower-quality once rather than
+             ever handing back something this large. */
+          if(out.length > HARD_CAP_CHARS && (outW > 700 || outH > 700)){
+            var scale2 = 700 / Math.max(outW, outH);
+            canvas.width = Math.max(1, Math.round(outW * scale2));
+            canvas.height = Math.max(1, Math.round(outH * scale2));
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            out = canvas.toDataURL('image/jpeg', Math.min(quality, 0.7));
+          }
+          resolve(out.length > HARD_CAP_CHARS ? null : out);
+        }catch(err){ resolve(null); }
       };
-      img.onerror = function(){ resolve(dataUrl); };
+      /* Deliberately NOT falling back to the original, unresized
+         dataUrl on failure (a browser that can't decode this file --
+         e.g. an iPhone photo still in HEIC format on a browser without
+         HEIC support -- throwing img.onerror here) -- that fallback
+         used to be exactly how an oversized original photo could still
+         end up stored as-is, silently failing the same shared-store
+         size limit this function exists to avoid. null means "could
+         not process this photo"; the caller surfaces that instead of
+         quietly keeping a file this function never actually shrank. */
+      img.onerror = function(){ resolve(null); };
       img.src = dataUrl;
     };
     reader.onerror = function(){ resolve(null); };

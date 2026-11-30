@@ -538,6 +538,7 @@ function calRefreshDaySelect(keepDay){
    store depending on who's signed in. */
 function calIsAdmin(){ return typeof SESSION !== 'undefined' && SESSION && SESSION.role === 'admin'; }
 var calPendingPoster = null;
+var calImageProcessing = false; // true while cpResizeImageFile() is still running on a just-picked poster photo
 function calResetAddForm(){
   document.getElementById('as-title').value = '';
   calResetTimeField('start');
@@ -781,9 +782,30 @@ if(calPosterInputEl){
        the shared server store (see that function's comment), so the
        poster only ever shows up on the admin's own browser, never to
        students. 1600px keeps a flyer's own text/QR code legible while
-       staying far under any size limit. */
+       staying far under any size limit. While that resize is running,
+       block Add/Save Schedule (calImageProcessing) so the form can't be
+       submitted with a stale/unset calPendingPoster from before this
+       photo finished processing. */
+    calImageProcessing = true;
+    var submitBtn = document.getElementById('add-schedule-btn');
+    var prevBtnLabel = submitBtn ? submitBtn.textContent : null;
+    if(submitBtn){ submitBtn.disabled = true; submitBtn.textContent = 'Processing photo…'; }
     cpResizeImageFile(file, 1600, 0.85).then(function(dataUrl){
-      if(!dataUrl) return;
+      calImageProcessing = false;
+      if(submitBtn){ submitBtn.disabled = false; submitBtn.textContent = prevBtnLabel; }
+      if(!dataUrl){
+        /* Could not produce a safely-sized image for this photo (format
+           the browser can't decode -- most likely an iPhone HEIC photo
+           opened outside Safari -- or one that's still too large after
+           resizing). Don't silently keep whatever was there before;
+           clear the field so it's obvious the poster wasn't attached. */
+        calPendingPoster = null;
+        document.getElementById('as-poster').value = '';
+        if(nameEl) nameEl.textContent = 'No file chosen';
+        document.getElementById('as-poster-preview-wrap').classList.add('hidden');
+        showToast("Couldn't process that photo — try a JPG or PNG (not HEIC), or a smaller image.");
+        return;
+      }
       calPendingPoster = dataUrl;
       document.getElementById('as-poster-preview').src = calPendingPoster;
       document.getElementById('as-poster-preview-wrap').classList.remove('hidden');
@@ -803,6 +825,10 @@ if(calPosterRemoveEl){
 
 function calUid(){ return 'e' + Math.random().toString(36).slice(2, 9); }
 function addSchedule(){
+  if(calImageProcessing){
+    showToast('Still processing the photo — give it a second and try again.');
+    return;
+  }
   var title = document.getElementById('as-title').value.trim();
   var year = parseInt(document.getElementById('as-year').value, 10);
   var month = parseInt(document.getElementById('as-month').value, 10);

@@ -12,6 +12,7 @@ var lfStatusTab = 'all';
 var lfAdminQuery = '';
 var lfAdminStatus = 'all';
 var lfPendingImage = null;
+var lfImageProcessing = false; // true while cpResizeImageFile() is still running on a just-picked photo
 var lfActiveItem = null;
 var lfPickupItemId = null;
 var lfEditingId = null;
@@ -356,9 +357,27 @@ function lfHandleImage(input){
      see its own comment for why: an unresized phone photo is easily big
      enough to silently fail the sync to the shared server store, so it
      only ever shows up in the admin's own browser, never on a student's
-     account. 1100px is already generous for a thumbnail-sized item photo. */
+     account. 1100px is already generous for a thumbnail-sized item photo.
+     While that resize is running, block Save/Register (lfImageProcessing)
+     so the form can't be submitted with a stale/unset lfPendingImage from
+     before this photo finished processing. */
+  lfImageProcessing = true;
+  var submitBtn = document.getElementById('regSubmitBtn');
+  var prevBtnLabel = submitBtn ? submitBtn.textContent : null;
+  if(submitBtn){ submitBtn.disabled = true; submitBtn.textContent = 'Processing photo…'; }
   cpResizeImageFile(file, 1100, 0.82).then(function(dataUrl){
-    if(!dataUrl) return;
+    lfImageProcessing = false;
+    if(submitBtn){ submitBtn.disabled = false; submitBtn.textContent = prevBtnLabel; }
+    if(!dataUrl){
+      /* Could not produce a safely-sized image for this photo (format the
+         browser can't decode -- most likely an iPhone HEIC photo opened
+         outside Safari -- or one that's still too large after resizing).
+         Don't silently keep whatever was there before; clear the field so
+         it's obvious to the admin that this photo wasn't attached. */
+      lfClearPendingImage();
+      showToast("Couldn't process that photo — try a JPG or PNG (not HEIC), or a smaller image.");
+      return;
+    }
     lfPendingImage = dataUrl;
     var prev = document.getElementById('regImgPreview');
     prev.style.backgroundImage = "url('"+lfPendingImage+"')";
@@ -393,6 +412,10 @@ function lfResetRegForm(){
 }
 
 function lfRegisterItem(){
+  if(lfImageProcessing){
+    showToast('Still processing the photo — give it a second and try again.');
+    return;
+  }
   var name = document.getElementById('regName').value.trim();
   var category = document.getElementById('regCategory').value;
   var location = document.getElementById('regLocation').value.trim();
