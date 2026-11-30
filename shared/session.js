@@ -38,6 +38,53 @@ function clearSession(){
   try{ localStorage.removeItem(SESSION_KEY); }catch(e){}
 }
 
+/* Resize + recompress an uploaded image file before it's stored as a
+   data: URL anywhere in the app (Lost & Found item photos, Calendar
+   event posters). A raw, unresized phone photo is often several MB --
+   as a base64 data: URL that blows past this app's shared-store size
+   limits (the browser's own localStorage quota, and the size limit
+   Vercel enforces on a request body to /api/kv) long before any
+   per-item limit in this app's own code would ever kick in. Since
+   cpSyncPush's fetch to /api/kv is fire-and-forget with no success/
+   failure check, a payload that's rejected there fails completely
+   silently: the uploader's own browser still has it in localStorage
+   (so THEY keep seeing it), but the shared server copy never updates,
+   so every other account/device stays on the old data forever -- no
+   error, nothing to retry. Scaling down to a sane max dimension and
+   re-encoding as JPEG keeps every upload at a small, predictable size
+   regardless of the original photo's resolution. Returns a
+   Promise<string|null> (the resulting data: URL, or the original
+   file's own data URL if the image can't be decoded/drawn for some
+   reason -- never just silently drops the photo). */
+function cpResizeImageFile(file, maxDim, quality){
+  maxDim = maxDim || 1400;
+  quality = quality || 0.82;
+  return new Promise(function(resolve){
+    var reader = new FileReader();
+    reader.onload = function(e){
+      var dataUrl = e.target.result;
+      var img = new Image();
+      img.onload = function(){
+        var w = img.naturalWidth || 1, h = img.naturalHeight || 1;
+        var scale = Math.min(1, maxDim / Math.max(w, h));
+        var outW = Math.max(1, Math.round(w * scale));
+        var outH = Math.max(1, Math.round(h * scale));
+        try{
+          var canvas = document.createElement('canvas');
+          canvas.width = outW; canvas.height = outH;
+          var ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, outW, outH);
+          resolve(canvas.toDataURL('image/jpeg', quality));
+        }catch(err){ resolve(dataUrl); }
+      };
+      img.onerror = function(){ resolve(dataUrl); };
+      img.src = dataUrl;
+    };
+    reader.onerror = function(){ resolve(null); };
+    reader.readAsDataURL(file);
+  });
+}
+
 /* ---------------- shared: server-backed data sync (Vercel Postgres) ----------------
    There's a real backend now (api/kv, api/accounts/*) so admin can see
    every student's activity -- and a student can see their own data --

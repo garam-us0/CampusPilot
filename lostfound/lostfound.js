@@ -351,15 +351,20 @@ function lfHandleImage(input){
   var file = input.files && input.files[0];
   document.getElementById('regImageName').textContent = file ? file.name : 'No file chosen';
   if(!file){ lfClearPendingImage(); return; }
-  var reader = new FileReader();
-  reader.onload = function(e){
-    lfPendingImage = e.target.result;
+  /* cpResizeImageFile (shared/session.js) scales the photo down and
+     re-encodes it as JPEG before it ever becomes the stored data: URL --
+     see its own comment for why: an unresized phone photo is easily big
+     enough to silently fail the sync to the shared server store, so it
+     only ever shows up in the admin's own browser, never on a student's
+     account. 1100px is already generous for a thumbnail-sized item photo. */
+  cpResizeImageFile(file, 1100, 0.82).then(function(dataUrl){
+    if(!dataUrl) return;
+    lfPendingImage = dataUrl;
     var prev = document.getElementById('regImgPreview');
     prev.style.backgroundImage = "url('"+lfPendingImage+"')";
     prev.textContent = '';
     document.getElementById('regImgRemoveBtn').classList.remove('hidden');
-  };
-  reader.readAsDataURL(file);
+  });
 }
 
 /* Clears whichever photo is currently staged for the Register/Edit form --

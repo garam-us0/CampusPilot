@@ -775,13 +775,19 @@ if(calPosterInputEl){
     if(!file) return;
     var nameEl = document.getElementById('as-poster-filename');
     if(nameEl) nameEl.textContent = file.name;
-    var reader = new FileReader();
-    reader.onload = function(ev){
-      calPendingPoster = ev.target.result;
+    /* cpResizeImageFile (shared/session.js) scales the photo down and
+       re-encodes it as JPEG first -- an unresized phone photo of a
+       printed flyer is easily big enough to silently fail the sync to
+       the shared server store (see that function's comment), so the
+       poster only ever shows up on the admin's own browser, never to
+       students. 1600px keeps a flyer's own text/QR code legible while
+       staying far under any size limit. */
+    cpResizeImageFile(file, 1600, 0.85).then(function(dataUrl){
+      if(!dataUrl) return;
+      calPendingPoster = dataUrl;
       document.getElementById('as-poster-preview').src = calPendingPoster;
       document.getElementById('as-poster-preview-wrap').classList.remove('hidden');
-    };
-    reader.readAsDataURL(file);
+    });
   });
 }
 var calPosterRemoveEl = document.getElementById('as-poster-remove');
